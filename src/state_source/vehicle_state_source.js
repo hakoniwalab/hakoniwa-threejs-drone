@@ -134,7 +134,8 @@ export class VehicleStateSource {
     // moment of the call: calls land a few ms apart within a frame, which
     // showed as the vehicle speeding up and slowing down from frame to frame.
     const transform = interpolator.sample(frameTimeMsec());
-    return transform ? { ...state, transform } : state;
+    // The simulation time of that pose (stamped poses), so speeds are simulation distance over simulation time.
+    return transform ? { ...state, transform, stampMsec: interpolator.sampleStampMsec } : state;
   }
 
   async dispose() {

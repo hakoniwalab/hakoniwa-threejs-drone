@@ -295,6 +295,24 @@ class StaticViewerContractTest(unittest.TestCase):
         self.assertGreater(result["stampedMinStep"], 0.33)
         self.assertLess(result["stampedMaxStep"], 0.56)
 
+    def test_vehicle_speed_uses_simulation_time(self) -> None:
+        # The HUD speed and the brake lamps: simulation distance over simulation time.
+        output = subprocess.run(
+            ["node", str(ROOT / "tests/js/vehicle_speed_check.mjs")],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        result = json.loads(output)
+        self.assertGreater(result["simCount"], 50)
+        self.assertAlmostEqual(result["simMin"], result["speed"], delta=0.01 * result["speed"])
+        self.assertAlmostEqual(result["simMax"], result["speed"], delta=0.01 * result["speed"])
+        # The old measure (browser time) swings with the real-time factor and the bursts.
+        self.assertLess(result["wallMin"], 0.9 * result["speed"])
+        self.assertIsNone(result["unstampedSampleStamp"])
+        vehicle = (ROOT / "src/vehicle.js").read_text(encoding="utf-8")
+        self.assertIn("updateBrakeLamps(this.root.position, stampMsec)", vehicle)
+        source = (ROOT / "src/state_source/vehicle_state_source.js").read_text(encoding="utf-8")
+        self.assertIn("stampMsec: interpolator.sampleStampMsec", source)
+
     def test_fleet_pdu_polling_is_single_flight_and_throttled(self) -> None:
         viewer = (ROOT / "src/public/drone_viewer.js").read_text(encoding="utf-8")
         source = (ROOT / "src/state_source/fleet_state_source.js").read_text(encoding="utf-8")
