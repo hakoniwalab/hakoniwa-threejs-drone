@@ -101,6 +101,7 @@ export class PoseInterpolator {
     this.periodMsec = this.initialPeriodMsec;
     this.lastArrivalMsec = null;
     this.stampOffsetMsec = null;   // arrival minus stamp, smoothed (stamped poses)
+    this.sampleStampMsec = null;   // the simulation time of the last sampled pose (stamped poses), else null
   }
 
   push(transform, nowMsec, stampMsec = null) {
@@ -163,6 +164,7 @@ export class PoseInterpolator {
 
   sample(nowMsec) {
     let samples = this.samples;
+    this.sampleStampMsec = null;
     if (samples.length === 0) return null;
     let delay = this.delayMsec ?? 1.5 * Math.max(this.periodMsec ?? 0, this.arrivalPeriodMsec ?? 0);
     if (this.clock && this.clock.offsetMsec !== null && samples[0].stampMsec != null) {
@@ -173,6 +175,13 @@ export class PoseInterpolator {
       samples = samples.map((s) => ({ ...s, displayMsec: s.stampMsec + offset }));
     }
     const t = nowMsec - delay;
+    if (samples[0].stampMsec != null) {
+      // The simulation time shown: the display time mapped back to the stamps, held at the newest pose.
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const shown = Math.min(Math.max(t, first.displayMsec), last.displayMsec);
+      this.sampleStampMsec = first.stampMsec + (shown - first.displayMsec);
+    }
     if (samples.length === 1 || t <= samples[0].displayMsec) return samples[0].transform;
     for (let index = samples.length - 1; index > 0; index -= 1) {
       const a = samples[index - 1];

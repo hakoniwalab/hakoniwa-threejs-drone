@@ -207,12 +207,17 @@ export class Vehicle {
     });
   }
 
-  updateBrakeLamps(position) {
+  updateBrakeLamps(position, stampMsec = null) {
     // The motion (speed, deceleration) is kept for every vehicle (the viewer
-    // shows speeds); only vehicles with brake lamps light them.
-    const now = performance.now() / 1000;
+    // shows speeds); only vehicles with brake lamps light them. With stamped
+    // poses the time is the simulation's: the browser's clock ran at the
+    // simulation's real-time factor and its arrival bursts, and the speed
+    // read 68-80 km/h for a car holding 80.
+    const simulated = Number.isFinite(stampMsec);
+    const now = simulated ? stampMsec / 1000 : performance.now() / 1000;
+    if (this.motion && (this.motion.simulated !== simulated || now < this.motion.time)) this.motion = null;
     if (!this.motion) {
-      this.motion = { time: now, position: position.clone(), speed: null, deceleration: 0, braking: false };
+      this.motion = { time: now, position: position.clone(), speed: null, deceleration: 0, braking: false, simulated };
       return;
     }
     const dt = now - this.motion.time;
@@ -237,7 +242,7 @@ export class Vehicle {
     }
   }
 
-  applyState({ transform, joints = {} } = {}) {
+  applyState({ transform, joints = {}, stampMsec = null } = {}) {
     if (transform) {
       const translation = transform.translation;
       this.root.position.copy(fluVectorToThree([
@@ -245,7 +250,7 @@ export class Vehicle {
       ]));
       this.root.quaternion.copy(fluQuaternionToThree(transform.rotation));
       this.latestPose = transform;
-      this.updateBrakeLamps(this.root.position);
+      this.updateBrakeLamps(this.root.position, stampMsec);
     }
     for (const [jointName, value] of Object.entries(joints)) {
       const bindings = this.joints.get(jointName);
